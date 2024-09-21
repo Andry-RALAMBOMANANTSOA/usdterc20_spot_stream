@@ -337,7 +337,7 @@ let db14 = db.clone();
             let mut lowest_price = 0;
             let mut cumulative_buy_volume = 0.0;
             let mut cumulative_sell_volume = 0.0;
-            let mut highest_unix_time = 0;
+            let mut highest_unix_time = last_time;
             let mut volume_points: BTreeMap<i32, f32> = BTreeMap::new();
     
             if last_documents.is_empty() {
@@ -349,7 +349,7 @@ let db14 = db.clone();
                         open_price = close_price;
                         highest_price = close_price;
                         lowest_price = close_price;
-                        volume_points.insert(last_doc.price, 0.0);
+                        volume_points.insert(close_price, 0.0);
                     }
                     Ok(None) => {
                         // If no documents are found, set all prices and volumes to 0
@@ -371,7 +371,7 @@ let db14 = db.clone();
                         close_price = doc.price; // Close price is the price at the highest unix_time
                     }
     
-                    if doc.price < lowest_price || lowest_price == 0 {
+                    if doc.price < lowest_price  {
                         lowest_price = doc.price; // Lowest price
                     }
     
@@ -390,7 +390,7 @@ let db14 = db.clone();
                     Ok(Some(docs)) => docs,
                     Ok(None) => {
                         eprintln!("No volume documents found.");
-                        Vec::new() // If no volume documents found, initialize an empty vector
+                       Vec::new() // If no documents found, initialize an empty vector
                     }
                     Err(err) => {
                         eprintln!("Error fetching volume documents: {}", err);
