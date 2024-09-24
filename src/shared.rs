@@ -1,9 +1,16 @@
 use dashmap::DashMap;
-use crate::structs::*;
 use std::sync::Arc;
 
-pub type last_Connections = Arc<DashMap<String, actix_ws::Session>>;
-pub type mbpevent_Connections = Arc<DashMap<String, actix_ws::Session>>;
-pub type nbbo_Connections = Arc<DashMap<String, actix_ws::Session>>;
-pub type tns_Connections = Arc<DashMap<String, actix_ws::Session>>;
-pub type volume_Connections = Arc<DashMap<String, actix_ws::Session>>;
+#[derive(Eq, Hash, PartialEq,Clone)]
+pub enum ConnectionType {
+    Last,
+    MbpEvent,
+    Nbbo,
+    Tns,
+    Volume,
+   
+}
+
+pub type WsConnections = Arc<DashMap<String, actix_ws::Session>>;
+pub type ConnectionTypeMap = Arc<DashMap<ConnectionType, Vec<String>>>;
+

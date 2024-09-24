@@ -18,6 +18,8 @@ use serde::de::DeserializeOwned;
 use std::fmt::Debug;
 use futures::stream::StreamExt;
 use mongodb::options::FindOptions;
+use crate::shared::*;
+use dashmap::DashMap;
 
 pub fn ocsm(segment: &str) -> Result<Shmem, ShmemError> {
     match ShmemConf::new().os_id(segment).open() {
@@ -260,3 +262,35 @@ where
     }
 }
 
+pub async fn broadcast_ohlcv_data(
+    json_ohlcv_data: String,
+    connection_type: &ConnectionType,
+    ws_connections_t: &DashMap<String, actix_ws::Session>,
+    connection_type_map_t: &DashMap<ConnectionType, Vec<String>>,
+) {
+    if let Some(session_ids) = connection_type_map_t.get(connection_type) {
+        for session_id in session_ids.value().iter() {
+            if let Some(mut session) = ws_connections_t.get_mut(session_id) {
+                if let Err(e) = session.value_mut().text(json_ohlcv_data.clone()).await {
+                    eprintln!("Failed to send OHLCV message to session {}: {:?}", session_id, e);
+                }
+            }
+        }
+    }
+}
+pub async fn broadcast_vp_data(
+    json_vp_data: String,
+    connection_type: &ConnectionType,
+    ws_connections_t: &DashMap<String, actix_ws::Session>,
+    connection_type_map_t: &DashMap<ConnectionType, Vec<String>>,
+) {
+    if let Some(session_ids) = connection_type_map_t.get(connection_type) {
+        for session_id in session_ids.value().iter() {
+            if let Some(mut session) = ws_connections_t.get_mut(session_id) {
+                if let Err(e) = session.value_mut().text(json_vp_data.clone()).await {
+                    eprintln!("Failed to send VP message to session {}: {:?}", session_id, e);
+                }
+            }
+        }
+    }
+}

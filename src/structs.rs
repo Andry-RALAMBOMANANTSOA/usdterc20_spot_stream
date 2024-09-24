@@ -86,7 +86,9 @@ pub struct Number {
 }
 #[derive(Debug, Deserialize, Serialize,Clone)]
 pub struct OHLCV {
+    pub state:String, //progessiong, completed
     pub datetime:i64,
+    pub timeframe:String,
     pub market:String,
     pub open: i32,
     pub high: i32,
@@ -94,15 +96,24 @@ pub struct OHLCV {
     pub close: i32,
     pub buy_volume: f32,
     pub sell_volume: f32,
-    pub cumulative_volume: f32,
+    pub differential_volume: f32,
     pub total_volume: f32,
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub struct VolumeData {
+    pub buy_volume: f32,
+    pub sell_volume: f32,
+    pub differential_volume: f32, // buy_volume - sell_volume
 }
 
 #[derive(Debug, Deserialize, Serialize,Clone)]
 pub struct VP {
+    pub state:String, //progessiong, completed
     pub datetime:i64,
+    pub timeframe:String,
     pub market:String,
-    pub volume_points: BTreeMap<i32, f32>,
+    pub volume_points: BTreeMap<i32, VolumeData>, // i32 is the price point
 }
 #[derive(Debug, Deserialize, Serialize,Clone)]
 pub struct LastTime {
@@ -120,3 +131,18 @@ pub enum Structs {
    
 }
 
+impl VolumeData {
+    pub fn new(buy_volume: f32, sell_volume: f32) -> Self {
+        Self {
+            buy_volume,
+            sell_volume,
+            differential_volume: buy_volume - sell_volume,
+        }
+    }
+
+    pub fn update(&mut self, buy_volume: f32, sell_volume: f32) {
+        self.buy_volume += buy_volume;
+        self.sell_volume += sell_volume;
+        self.differential_volume = self.buy_volume - self.sell_volume;
+    }
+}

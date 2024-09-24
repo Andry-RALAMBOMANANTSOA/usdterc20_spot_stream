@@ -24,9 +24,11 @@ use crate::websocket::*;
 use crate::shared::*;
 use std::thread;
 use std::sync::mpsc as std_mpsc;
-use tokio::time::{self, Duration};
-use chrono::{Utc, Timelike,Datelike};
+use tokio::time::{self, Duration,Instant};
+use chrono::{Utc, Timelike,Datelike,Weekday, Duration as ChronoDuration,TimeZone};
 use std::collections::BTreeMap;
+
+
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
@@ -52,16 +54,24 @@ let (tx_tns, mut rx_tns) = tokio::sync::mpsc::unbounded_channel::<TimeSale>();
 let (tx_volume, mut rx_volume) = tokio::sync::mpsc::unbounded_channel::<Volume>();
 let (tx_fullob, mut rx_fullob) = tokio::sync::mpsc::unbounded_channel::<FullOB>();
 
-let last_connections : last_Connections = Arc::new(DashMap::new());
-let last_connections_t = last_connections.clone();
-let mbpevent_connections : mbpevent_Connections= Arc::new(DashMap::new());
-let mbpevent_connections_t = mbpevent_connections.clone();
-let nbbo_connections : nbbo_Connections= Arc::new(DashMap::new());
-let nbbo_connections_t = nbbo_connections.clone();
-let tns_connections : tns_Connections= Arc::new(DashMap::new());
-let tns_connections_t = tns_connections.clone();
-let volume_connections : volume_Connections= Arc::new(DashMap::new());
-let volume_connections_t = volume_connections.clone();
+let (tx_last_b, _rx) = tokio::sync::broadcast::channel(1000);
+let (tx_volume_b, _rx) = tokio::sync::broadcast::channel(1000);
+
+
+
+let ws_connections : WsConnections = Arc::new(DashMap::new());
+let ws_connections_t = ws_connections.clone();
+let ws_connections_t2 = ws_connections.clone();
+let ws_connections_t3 = ws_connections.clone();
+let ws_connections_t4 = ws_connections.clone();
+let ws_connections_t5 = ws_connections.clone();
+let  connection_type_map : ConnectionTypeMap = Arc::new(DashMap::new());
+let  connection_type_map_t = connection_type_map.clone();
+let  connection_type_map_t2 = connection_type_map.clone();
+let  connection_type_map_t3 = connection_type_map.clone();
+let  connection_type_map_t4 = connection_type_map.clone();
+let  connection_type_map_t5 = connection_type_map.clone();
+
 
 let db1 = db.clone();
 let db2 = db.clone();
@@ -69,14 +79,7 @@ let db3 = db.clone();
 let db4 = db.clone();
 let db5 = db.clone();
 let db6 = db.clone();
-let db7 = db.clone();
-let db8 = db.clone();
-let db9 = db.clone();
-let db10 = db.clone();
-let db11 = db.clone();
-let db12 = db.clone();
-let db13 = db.clone();
-let db14 = db.clone();
+
     let market_segment_name = format!("{}/{}", market_name, segment_market);
 
     tokio::spawn(async move{ //Last
@@ -102,13 +105,24 @@ let db14 = db.clone();
                 }
             };
     
-            for mut session in last_connections_t.iter_mut() {
-                let msg_clone = json_data.clone();
-                
-                    if let Err(e) = session.value_mut().text(msg_clone).await {
-                        eprintln!("Failed to send message: {:?}", e);
+            if let Some(session_ids) = connection_type_map_t.get(&ConnectionType::Last) {
+                for session_id in session_ids.value().iter() {
+                    let session_id = session_id.clone();
+                    // Retrieve the session from ws_connections using the session_id
+                    if let Some(mut session) = ws_connections_t.get_mut(&session_id) {
+                        let session = session.value_mut();
+                        
+                        // Send the message to the session
+                        if let Err(e) = session.text(json_data.clone()).await {
+                            eprintln!("Failed to send message to session {}: {:?}", session_id, e);
+                        }
+                    } else {
+                        eprintln!("Session not found for ID: {}", session_id);
                     }
-                
+                }
+            }    
+            if let Err(err) = tx_last_b.send(msg) {
+                eprintln!("Failed to send message: {:?}", err);
             }
         }
     });
@@ -136,14 +150,22 @@ let db14 = db.clone();
                 }
             };
     
-            for mut session in mbpevent_connections_t.iter_mut() {
-                let msg_clone = json_data.clone();
-                
-                    if let Err(e) = session.value_mut().text(msg_clone).await {
-                        eprintln!("Failed to send message: {:?}", e);
+            if let Some(session_ids) = connection_type_map_t2.get(&ConnectionType::MbpEvent) {
+                for session_id in session_ids.value().iter() {
+                    let session_id = session_id.clone();
+                    // Retrieve the session from ws_connections using the session_id
+                    if let Some(mut session) = ws_connections_t2.get_mut(&session_id) {
+                        let session = session.value_mut();
+                        
+                        // Send the message to the session
+                        if let Err(e) = session.text(json_data.clone()).await {
+                            eprintln!("Failed to send message to session {}: {:?}", session_id, e);
+                        }
+                    } else {
+                        eprintln!("Session not found for ID: {}", session_id);
                     }
-                
-            }
+                }
+            }  
         }
     });
     tokio::spawn(async move{ //nbbo
@@ -170,14 +192,22 @@ let db14 = db.clone();
                 }
             };
     
-            for mut session in nbbo_connections_t.iter_mut() {
-                let msg_clone = json_data.clone();
-                
-                    if let Err(e) = session.value_mut().text(msg_clone).await {
-                        eprintln!("Failed to send message: {:?}", e);
+            if let Some(session_ids) = connection_type_map_t3.get(&ConnectionType::Nbbo) {
+                for session_id in session_ids.value().iter() {
+                    let session_id = session_id.clone();
+                    // Retrieve the session from ws_connections using the session_id
+                    if let Some(mut session) = ws_connections_t3.get_mut(&session_id) {
+                        let session = session.value_mut();
+                        
+                        // Send the message to the session
+                        if let Err(e) = session.text(json_data.clone()).await {
+                            eprintln!("Failed to send message to session {}: {:?}", session_id, e);
+                        }
+                    } else {
+                        eprintln!("Session not found for ID: {}", session_id);
                     }
-                
-            }
+                }
+            }  
         }
     });
     tokio::spawn(async move{ //TNS
@@ -204,14 +234,22 @@ let db14 = db.clone();
                 }
             };
     
-            for mut session in tns_connections_t.iter_mut() {
-                let msg_clone = json_data.clone();
-                
-                    if let Err(e) = session.value_mut().text(msg_clone).await {
-                        eprintln!("Failed to send message: {:?}", e);
+            if let Some(session_ids) = connection_type_map_t4.get(&ConnectionType::Tns) {
+                for session_id in session_ids.value().iter() {
+                    let session_id = session_id.clone();
+                    // Retrieve the session from ws_connections using the session_id
+                    if let Some(mut session) = ws_connections_t4.get_mut(&session_id) {
+                        let session = session.value_mut();
+                        
+                        // Send the message to the session
+                        if let Err(e) = session.text(json_data.clone()).await {
+                            eprintln!("Failed to send message to session {}: {:?}", session_id, e);
+                        }
+                    } else {
+                        eprintln!("Session not found for ID: {}", session_id);
                     }
-                
-            }
+                }
+            }  
         }
     });
     tokio::spawn(async move{ //volume
@@ -238,13 +276,24 @@ let db14 = db.clone();
                 }
             };
     
-            for mut session in volume_connections_t.iter_mut() {
-                let msg_clone = json_data.clone();
-                
-                    if let Err(e) = session.value_mut().text(msg_clone).await {
-                        eprintln!("Failed to send message: {:?}", e);
+            if let Some(session_ids) = connection_type_map_t5.get(&ConnectionType::Volume) {
+                for session_id in session_ids.value().iter() {
+                    let session_id = session_id.clone();
+                    // Retrieve the session from ws_connections using the session_id
+                    if let Some(mut session) = ws_connections_t5.get_mut(&session_id) {
+                        let session = session.value_mut();
+                        
+                        // Send the message to the session
+                        if let Err(e) = session.text(json_data.clone()).await {
+                            eprintln!("Failed to send message to session {}: {:?}", session_id, e);
+                        }
+                    } else {
+                        eprintln!("Session not found for ID: {}", session_id);
                     }
-                
+                }
+            }  
+            if let Err(err) = tx_volume_b.send(msg) {
+                eprintln!("Failed to send message: {:?}", err);
             }
         }
     });
@@ -264,324 +313,7 @@ let db14 = db.clone();
             }    
         }
     });
-    tokio::spawn(async move {//1min
-        let coll_last_time = match env::var("COLL_LAST_TIME") {
-            Ok(name) => name,
-            Err(err) => {
-                eprintln!("COLLECTION_NAME_SENSITIVE_ERROR: {}", err);
-                return ;
-            }
-        };
-        let coll_h_last = match env::var("COLL_H_LAST") {
-            Ok(name) => name,
-            Err(err) => {
-                eprintln!("COLLECTION_NAME_SENSITIVE_ERROR: {}", err);
-                return ;
-            }
-        };
-        let coll_h_volume: String = match env::var("COLL_H_VOLUME") {
-            Ok(name) => name,
-            Err(err) => {
-                eprintln!("COLLECTION_NAME_SENSITIVE_ERROR: {}", err);
-                return ;
-            }
-        };
-        let coll_1min_ohlcv: String = match env::var("COLL_1MIN_OHLCV") {
-            Ok(name) => name,
-            Err(err) => {
-                eprintln!("COLLECTION_NAME_SENSITIVE_ERROR: {}", err);
-                return ;
-            }
-        };
-        let coll_1min_vp: String = match env::var("COLL_1MIN_VP") {
-            Ok(name) => name,
-            Err(err) => {
-                eprintln!("COLLECTION_NAME_SENSITIVE_ERROR: {}", err);
-                return ;
-            }
-        };
-        loop {
-            // Get the current UTC time
-            let now = Utc::now();
-
-            // Calculate the time until the next full minute
-            let millis_to_next_minute = (60 - now.second()) as u64 * 1000 - now.timestamp_subsec_millis() as u64;
-
-            // Sleep until the next full minute
-            time::sleep(Duration::from_millis(millis_to_next_minute)).await;
-
-            let last_time_doc: Option<LastTime> = match fetch_one_document::<LastTime>(&db7, &coll_last_time).await {
-                Ok(doc) => doc,
-                Err(err) => {
-                    eprintln!("Error fetching last time document: {}", err);
-                    continue; // Skip this iteration on error
-                }
-            };
-            let last_time = last_time_doc.map_or(0, |doc| doc.last_time);
-
-            let last_documents = match fetch_documents_after_last_time::<Last>(&db7, &coll_h_last, last_time).await {
-                Ok(Some(docs)) => docs,
-                Ok(None) => {
-                    eprintln!("No last documents found.");
-                    Vec::new() // If no documents found, initialize an empty vector
-                }
-                Err(err) => {
-                    eprintln!("Error fetching last documents: {}", err);
-                    continue; // Skip this iteration on error
-                }
-            };
-    
-            let mut open_price = 0;
-            let mut close_price = 0;
-            let mut highest_price = 0;
-            let mut lowest_price = 0;
-            let mut cumulative_buy_volume = 0.0;
-            let mut cumulative_sell_volume = 0.0;
-            let mut highest_unix_time = last_time;
-            let mut volume_points: BTreeMap<i32, f32> = BTreeMap::new();
-    
-            if last_documents.is_empty() {
-                // If last_documents is empty, try to fetch the most recent document at the exact last time
-                match fetch_documents_exact_last_time::<Last>(&db7, &coll_h_last, last_time).await {
-                    Ok(Some(last_doc)) => {
-                        // Use the close price from the most recent document as open, high, low, and close
-                        close_price = last_doc.price;
-                        open_price = close_price;
-                        highest_price = close_price;
-                        lowest_price = close_price;
-                        volume_points.insert(close_price, 0.0);
-                    }
-                    Ok(None) => {
-                        // If no documents are found, set all prices and volumes to 0
-                        eprintln!("No documents found, setting prices and volumes to 0.");
-                        volume_points.insert(0, 0.0); // Default key and value
-                    }
-                    Err(err) => {
-                        eprintln!("Error fetching exact last time document: {}", err);
-                        continue; // Skip this iteration on error
-                    }
-                }
-            } else {
-                // Process the last_documents as normal
-                highest_price = i32::MIN;
-                lowest_price = i32::MAX;
-                for doc in &last_documents {
-                    if doc.unix_time > highest_unix_time {
-                        highest_unix_time = doc.unix_time;
-                        close_price = doc.price; // Close price is the price at the highest unix_time
-                    }
-    
-                    if doc.price < lowest_price  {
-                        lowest_price = doc.price; // Lowest price
-                    }
-    
-                    if doc.price > highest_price {
-                        highest_price = doc.price; // Highest price
-                    }
-                }
-    
-                // Open price is the price at the lowest unix_time
-                if let Some(first_doc) = last_documents.iter().min_by_key(|d| d.unix_time) {
-                    open_price = first_doc.price;
-                }
-    
-                // Fetch and process volume documents as normal
-                let volume_documents = match fetch_documents_after_last_time::<Volume>(&db7, &coll_h_volume, last_time).await {
-                    Ok(Some(docs)) => docs,
-                    Ok(None) => {
-                        eprintln!("No volume documents found.");
-                       Vec::new() // If no documents found, initialize an empty vector
-                    }
-                    Err(err) => {
-                        eprintln!("Error fetching volume documents: {}", err);
-                        continue; // Skip this iteration on error
-                    }
-                };
-    
-                for volume_doc in &volume_documents {
-                    if volume_doc.unix_time > highest_unix_time {
-                        highest_unix_time = volume_doc.unix_time;
-                    }
-                    cumulative_buy_volume += volume_doc.buy_volume;
-                    cumulative_sell_volume += volume_doc.sell_volume;
-    
-                    let volume_at_price = volume_points.entry(volume_doc.price).or_insert(0.0);
-                    *volume_at_price += volume_doc.buy_volume - volume_doc.sell_volume;
-                }
-            }
-            let cumulative_volume = cumulative_buy_volume - cumulative_sell_volume;
-            let total_volume = cumulative_buy_volume + cumulative_sell_volume;
-
-            let last_time_u = LastTime {
-                last_time:highest_unix_time,
-            };
-
-            if let Err(err) = overwrite_document(&db7, &coll_last_time, &last_time_u).await {
-                eprintln!("DATABASE_INSERTION_FAILURE: {}", err);
-                continue; // Continue to the next iteration even if insertion fails
-            }
-
-            let current_datetime = Utc::now().timestamp();
-            let ohlcv = OHLCV {
-                datetime: current_datetime.clone(),
-                market: last_documents.get(0).map_or("Unknown".to_string(), |doc| doc.market.clone()),
-                open: open_price,
-                high: highest_price,
-                low: lowest_price,
-                close: close_price,
-                buy_volume: cumulative_buy_volume,
-                sell_volume: cumulative_sell_volume,
-                cumulative_volume,
-                total_volume,
-            };
-
-            let vp = VP {
-                datetime: current_datetime,
-                market: last_documents.get(0).map_or("Unknown".to_string(), |doc| doc.market.clone()),
-                volume_points,
-            };
-
-            if let Err(err) = insert_document_collection(&db7, &coll_1min_ohlcv, &ohlcv).await {
-                eprintln!("DATABASE_INSERTION_FAILURE: {}", err);
-                continue;  // Continue to the next iteration even if insertion fails
-            }
-            if let Err(err) = insert_document_collection(&db7, &coll_1min_vp, &vp).await {
-                eprintln!("DATABASE_INSERTION_FAILURE: {}", err);
-                continue;  // Continue to the next iteration even if insertion fails
-            }
-        }
-    });
-    tokio::spawn(async move { //5min
-        loop {
-            // Get the current UTC time
-            let now = Utc::now();
-
-            // Get the current minute
-            let current_minute = now.minute();
-
-            // Check if it's a true 5-minute interval (e.g., 15:05, 15:10, 15:15, etc.)
-            if current_minute % 5 == 0 {
-                println!("It's a true 5-minute interval: Current UTC time: {}", now);
-
-                // Perform your action here, since it's exactly on a 5-minute boundary
-            }
-
-            // Sleep until the next full minute to avoid performing checks multiple times within the same minute
-            let millis_to_next_minute = (60 - now.second()) as u64 * 1000 - now.timestamp_subsec_millis() as u64;
-            time::sleep(Duration::from_millis(millis_to_next_minute)).await;
-        }
-    });
-    tokio::spawn(async move {//15min
-        loop {
-            // Get the current UTC time
-            let now = Utc::now();
-
-            // Get the current minute
-            let current_minute = now.minute();
-
-            // Check if it's a true 15-minute interval (e.g., 15:15, 15:30, 15:45, etc.)
-            if current_minute % 15 == 0 {
-                println!("It's a true 15-minute interval: Current UTC time: {}", now);
-
-                // Perform your action here, since it's exactly on a 15-minute boundary
-            }
-
-            // Sleep until the next full minute to avoid performing checks multiple times within the same minute
-            let millis_to_next_minute = (60 - now.second()) as u64 * 1000 - now.timestamp_subsec_millis() as u64;
-            time::sleep(Duration::from_millis(millis_to_next_minute)).await;
-        }
-    });
-    tokio::spawn(async move {//30min
-        loop {
-            // Get the current UTC time
-            let now = Utc::now();
-
-            // Get the current minute
-            let current_minute = now.minute();
-
-            // Check if it's a true 30-minute interval (e.g., 15:30, 16:00, 16:30, etc.)
-            if current_minute % 30 == 0 {
-                println!("It's a true 30-minute interval: Current UTC time: {}", now);
-
-                // Perform your action here, since it's exactly on a 30-minute boundary
-            }
-
-            // Sleep until the next full minute to avoid performing checks multiple times within the same minute
-            let millis_to_next_minute = (60 - now.second()) as u64 * 1000 - now.timestamp_subsec_millis() as u64;
-            time::sleep(Duration::from_millis(millis_to_next_minute)).await;
-        }
-    });
-    tokio::spawn(async move {//1h
-        loop {
-            // Get the current UTC time
-            let now = Utc::now();
-
-            // Check if it's a true hour (i.e., when minutes are 0)
-            if now.minute() == 0 {
-                println!("It's a true hour: Current UTC time: {}", now);
-
-                // Perform your action here, since it's exactly on the hour
-            }
-
-            // Sleep until the next full minute to avoid performing checks multiple times within the same minute
-            let millis_to_next_minute = (60 - now.second()) as u64 * 1000 - now.timestamp_subsec_millis() as u64;
-            time::sleep(Duration::from_millis(millis_to_next_minute)).await;
-        }
-    });
-    tokio::spawn(async move {//4h
-        loop {
-            // Get the current UTC time
-            let now = Utc::now();
-
-            // Check if the current hour is a multiple of 4
-            if now.hour() % 4 == 0 && now.minute() == 0 {
-                println!("It's a true 4-hour interval: Current UTC time: {}", now);
-
-                // Perform your action here, since it's exactly on a 4-hour boundary
-            }
-
-            // Sleep until the next full minute to avoid performing checks multiple times within the same minute
-            let millis_to_next_minute = (60 - now.second()) as u64 * 1000 - now.timestamp_subsec_millis() as u64;
-            time::sleep(Duration::from_millis(millis_to_next_minute)).await;
-        }
-    });
-    tokio::spawn(async move {//1D
-        loop {
-            // Get the current UTC time
-            let now = Utc::now();
-
-            // Check if it's midnight
-            if now.hour() == 0 && now.minute() == 0  {
-                println!("It's a new day: Current UTC time: {}", now);
-
-                // Perform your action here since it's midnight
-            }
-
-            // Calculate the time until the next midnight (00:00)
-            let next_midnight = now.with_hour(24).unwrap().with_minute(0).unwrap().with_second(0).unwrap();
-            let duration_until_next_midnight = next_midnight.signed_duration_since(now).to_std().unwrap();
-
-            // Sleep until the next midnight
-            time::sleep(duration_until_next_midnight).await;
-        }
-    });
-    tokio::spawn(async move {//1month
-        loop {
-            // Get the current UTC time
-            let now = Utc::now();
-
-            // Check if it's the first day of the month at any hour
-            if now.day() == 1 && now.hour() == 0 && now.minute() == 0 {
-                println!("It's the first day of the month: Current UTC time: {}", now);
-
-                // Perform your action here since it's the first day of the month
-            }
-
-            // Sleep until the next hour
-            let millis_to_next_hour = ((60 - now.minute()) * 60 - now.second()) as u64 * 1000 - now.timestamp_subsec_millis() as u64;
-            time::sleep(Duration::from_millis(millis_to_next_hour)).await;
-        }
-    });
+   
 
     thread::spawn(move || {
         let my_shmem = match ocsm(&market_segment_name) {
@@ -668,32 +400,14 @@ let db14 = db.clone();
             .wrap(cors)
             //.app_data(web::Data::new(tx_tokio.clone()))
             .app_data(web::Data::new(db.clone())) 
-            .app_data(web::Data::new(last_connections.clone()))
-            .app_data(web::Data::new(mbpevent_connections.clone()))
-            .app_data(web::Data::new(nbbo_connections.clone()))
-            .app_data(web::Data::new(tns_connections.clone()))
-            .app_data(web::Data::new(volume_connections.clone()))
+            .app_data(web::Data::new(ws_connections.clone()))
+            .app_data(web::Data::new(connection_type_map.clone()))
+            
             .route(&format!("/history_last/{}", market_name), web::post().to(history_last))
             .route(&format!("/history_nbbo/{}", market_name), web::post().to(history_nbbo))
             .route(&format!("/history_tns/{}", market_name), web::post().to(history_tns))
             .route(&format!("/history_mbpevent/{}", market_name), web::post().to(history_mbpevent))
             .route(&format!("/history_volume/{}", market_name), web::post().to(history_volume))
-            .route(&format!("/ohlcv_1h/{}", market_name), web::post().to(ohlcv_1h))
-            .route(&format!("/vp_1h/{}", market_name), web::post().to(vp_1h))
-            .route(&format!("/ohlcv_1j/{}", market_name), web::post().to(ohlcv_1j))
-            .route(&format!("/vp_1j/{}", market_name), web::post().to(vp_1j))
-            .route(&format!("/ohlcv_1m/{}", market_name), web::post().to(ohlcv_1m))
-            .route(&format!("/vp_1m/{}", market_name), web::post().to(vp_1m))
-            .route(&format!("/ohlcv_1min/{}", market_name), web::post().to(ohlcv_1min))
-            .route(&format!("/vp_1min/{}", market_name), web::post().to(vp_1min))
-            .route(&format!("/ohlcv_15min/{}", market_name), web::post().to(ohlcv_15min))
-            .route(&format!("/vp_15min/{}", market_name), web::post().to(vp_15min))
-            .route(&format!("/ohlcv_30min/{}", market_name), web::post().to(ohlcv_30min))
-            .route(&format!("/vp_30min/{}", market_name), web::post().to(vp_30min))
-            .route(&format!("/ohlcv_4h/{}", market_name), web::post().to(ohlcv_4h))
-            .route(&format!("/vp_4h/{}", market_name), web::post().to(vp_4h))
-            .route(&format!("/ohlcv_5min/{}", market_name), web::post().to(ohlcv_5min))
-            .route(&format!("/vp_5min/{}", market_name), web::post().to(vp_5min))
             .route(&format!("/full_ob/{}", market_name), web::get().to(full_ob))
 
              // WebSocket routes
@@ -702,6 +416,7 @@ let db14 = db.clone();
             .route(&format!("/ws/best_bid_offer_rt/{}",market_name), web::get().to(nbbo_handler))
             .route(&format!("/ws/volume_rt/{}",market_name), web::get().to(volume_handler))
             .route(&format!("/ws/time_sale_rt/{}",market_name), web::get().to(tns_handler))
+           
     })
     .bind(server_url)?
     .run()
