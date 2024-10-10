@@ -6,16 +6,16 @@ use chrono::{DateTime, Utc};
 
 #[derive(Debug, Clone, PartialEq,Serialize,Deserialize)]
  pub enum OrderSide {
-     Buy,
-     Sell,
+     Long,
+     Short,
      Unspecified,
 }
 
 impl fmt::Display for OrderSide {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            OrderSide::Buy => write!(f, "Buy"),
-            OrderSide::Sell => write!(f, "Sell"),
+            OrderSide::Long => write!(f, "Long"),
+            OrderSide::Short => write!(f, "Short"),
             OrderSide::Unspecified => write!(f, ""),
         }
     }
@@ -29,14 +29,14 @@ pub struct NBBO {
     pub market:String,
     pub ask_price: Option<i32>,
     pub bid_price:Option<i32>,
-    pub ask_size:Option<f32>,
-    pub bid_size:Option<f32>,
+    pub ask_size:Option<i32>,
+    pub bid_size:Option<i32>,
 }
 
 #[derive(Debug, Deserialize, Serialize,Clone)]
 pub struct MBPData {
    
-    pub mbp: BTreeMap<i32, f32>,
+    pub mbp: BTreeMap<i32, i32>,
 }
 #[derive(Debug, Deserialize, Serialize,Clone)]
 pub struct FullOB {
@@ -50,8 +50,8 @@ pub struct Volume {
    
     pub unix_time: i64,
     pub market:String,
-    pub buy_volume:f32,
-    pub sell_volume:f32,
+    pub buy_volume:i32,
+    pub sell_volume:i32,
     pub price:i32,
 }
 
@@ -60,7 +60,7 @@ pub struct MBPEvents {
     pub unix_time : i64,
     pub market:String,
     pub side : String,
-    pub event_value:f32,
+    pub event_value:i32,
     pub event_price:i32,
 }
 #[derive(Debug, Deserialize, Serialize,Clone)]
@@ -75,7 +75,7 @@ pub struct TimeSale {
     pub market: String,
     pub exchange:String,
     pub unix_time: i64,
-    pub order_quantity: f32,
+    pub order_quantity: i32,
     pub order_side: OrderSide,
     pub price:i32,
 }
@@ -94,17 +94,17 @@ pub struct OHLCV {
     pub high: i32,
     pub low: i32,
     pub close: i32,
-    pub buy_volume: f32,
-    pub sell_volume: f32,
-    pub differential_volume: f32,
-    pub total_volume: f32,
+    pub buy_volume: i32,
+    pub sell_volume: i32,
+    pub differential_volume: i32,
+    pub total_volume: i32,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct VolumeData {
-    pub buy_volume: f32,
-    pub sell_volume: f32,
-    pub differential_volume: f32, // buy_volume - sell_volume
+    pub buy_volume: i32,
+    pub sell_volume: i32,
+    pub differential_volume: i32, // buy_volume - sell_volume
 }
 
 #[derive(Debug, Deserialize, Serialize,Clone)]
@@ -132,7 +132,7 @@ pub enum Structs {
 }
 
 impl VolumeData {
-    pub fn new(buy_volume: f32, sell_volume: f32) -> Self {
+    pub fn new(buy_volume: i32, sell_volume: i32) -> Self {
         Self {
             buy_volume,
             sell_volume,
@@ -140,7 +140,7 @@ impl VolumeData {
         }
     }
 
-    pub fn update(&mut self, buy_volume: f32, sell_volume: f32) {
+    pub fn update(&mut self, buy_volume: i32, sell_volume: i32) {
         self.buy_volume += buy_volume;
         self.sell_volume += sell_volume;
         self.differential_volume = self.buy_volume - self.sell_volume;

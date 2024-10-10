@@ -8,6 +8,7 @@ pub enum ConnectionType {
     Nbbo,
     Tns,
     Volume,
+    InterestEvent,
    
 }
 

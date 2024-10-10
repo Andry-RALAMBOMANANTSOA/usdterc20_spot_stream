@@ -4,7 +4,7 @@ use actix_web::{rt::time, web,HttpRequest, HttpResponse, Responder};
 use serde_json::json;
 use mongodb::{Database,bson::doc,bson,Collection};
 use mongodb::bson::DateTime as BsonDateTime;
-
+use shared_structs::*;
 use tokio::net::TcpStream;
 
 use tokio::sync::mpsc;
@@ -12,7 +12,7 @@ use std::fs::File;
 use std::io::Write;
 //use futures_util::StreamExt;
 use tokio::sync::Mutex;
-use crate::structs::*;
+//use crate::structs_no::*;
 use crate::function::*;
 use rmp_serde::{from_slice, to_vec};
 
@@ -50,9 +50,9 @@ pub async fn history_last(data: web::Json<Number>,db: web::Data<Database>)-> imp
     }
    
 }
-pub async fn history_nbbo(data: web::Json<Number>,db: web::Data<Database>) -> impl Responder{
+pub async fn history_bbo(data: web::Json<Number>,db: web::Data<Database>) -> impl Responder{
 
-    let coll_h_nbbo = match env::var("COLL_H_NBBO") {
+    let coll_h_bbo = match env::var("COLL_H_BBO") {
         Ok(name) => name,
         Err(err) => {
             eprintln!("COLLECTION_NAME_SENSITIVE_ERROR: {}", err);
@@ -63,7 +63,7 @@ pub async fn history_nbbo(data: web::Json<Number>,db: web::Data<Database>) -> im
             }));
         }
     };
-    match fetch_number_documents::<NBBO>(&db, &coll_h_nbbo, data.number).await {
+    match fetch_number_documents::<BBO>(&db, &coll_h_bbo, data.number).await {
         Ok(documents) => HttpResponse::Ok().json(json!({
             "success": true,
             "data": documents,  // Return the documents as JSON
@@ -135,6 +135,34 @@ pub async fn history_mbpevent(data: web::Json<Number>,db: web::Data<Database>) -
     }
    
 }
+pub async fn history_interestevent(data: web::Json<Number>,db: web::Data<Database>) -> impl Responder{
+
+    let coll_h_interest_event = match env::var("COLL_H_INTEREST_EVENT") {
+        Ok(name) => name,
+        Err(err) => {
+            eprintln!("COLLECTION_NAME_SENSITIVE_ERROR: {}", err);
+            return HttpResponse::InternalServerError()
+            .json(json!({
+                "Error": "Internal Server Error",
+               
+            }));
+        }
+    };
+    match fetch_number_documents::<InterestEvents>(&db, &coll_h_interest_event, data.number).await {
+        Ok(documents) => HttpResponse::Ok().json(json!({
+            "success": true,
+            "data": documents,  // Return the documents as JSON
+        })),
+        Err(err) => {
+            eprintln!("Error fetching documents: {}", err);
+            HttpResponse::InternalServerError().json(json!({
+                "success": false,
+                "error": "Failed to fetch documents",
+            }))
+        }
+    }
+   
+}
 pub async fn history_volume(data: web::Json<Number>,db: web::Data<Database>)-> impl Responder {
 
     let coll_h_volume = match env::var("COLL_H_VOLUME") {
@@ -149,6 +177,62 @@ pub async fn history_volume(data: web::Json<Number>,db: web::Data<Database>)-> i
         }
     };
     match fetch_number_documents::<Volume>(&db, &coll_h_volume, data.number).await {
+        Ok(documents) => HttpResponse::Ok().json(json!({
+            "success": true,
+            "data": documents,  // Return the documents as JSON
+        })),
+        Err(err) => {
+            eprintln!("Error fetching documents: {}", err);
+            HttpResponse::InternalServerError().json(json!({
+                "success": false,
+                "error": "Failed to fetch documents",
+            }))
+        }
+    }
+   
+}
+pub async fn full_ob(db: web::Data<Database>)-> impl Responder {
+
+    let coll_full_ob = match env::var("COLL_FULL_OB") {
+        Ok(name) => name,
+        Err(err) => {
+            eprintln!("COLLECTION_NAME_SENSITIVE_ERROR: {}", err);
+            return HttpResponse::InternalServerError()
+            .json(json!({
+                "Error": "Internal Server Error",
+               
+            }));
+        }
+    };
+    match fetch_one_document::<FullOB>(&db, &coll_full_ob).await {
+        Ok(documents) => HttpResponse::Ok().json(json!({
+            "success": true,
+            "data": documents,  // Return the documents as JSON
+        })),
+        Err(err) => {
+            eprintln!("Error fetching documents: {}", err);
+            HttpResponse::InternalServerError().json(json!({
+                "success": false,
+                "error": "Failed to fetch documents",
+            }))
+        }
+    }
+   
+}
+pub async fn full_interest(db: web::Data<Database>)-> impl Responder {
+
+    let coll_full_interest = match env::var("COLL_FULL_INTEREST") {
+        Ok(name) => name,
+        Err(err) => {
+            eprintln!("COLLECTION_NAME_SENSITIVE_ERROR: {}", err);
+            return HttpResponse::InternalServerError()
+            .json(json!({
+                "Error": "Internal Server Error",
+               
+            }));
+        }
+    };
+    match fetch_one_document::<FullOB>(&db, &coll_full_interest).await {
         Ok(documents) => HttpResponse::Ok().json(json!({
             "success": true,
             "data": documents,  // Return the documents as JSON
@@ -595,34 +679,6 @@ pub async fn vp_5min(data: web::Json<Number>,db: web::Data<Database>) -> impl Re
         }
     };
     match fetch_number_documents::<VP>(&db, &coll_5min_vp, data.number).await {
-        Ok(documents) => HttpResponse::Ok().json(json!({
-            "success": true,
-            "data": documents,  // Return the documents as JSON
-        })),
-        Err(err) => {
-            eprintln!("Error fetching documents: {}", err);
-            HttpResponse::InternalServerError().json(json!({
-                "success": false,
-                "error": "Failed to fetch documents",
-            }))
-        }
-    }
-   
-}
-pub async fn full_ob(db: web::Data<Database>)-> impl Responder {
-
-    let coll_full_ob = match env::var("COLL_FULL_OB") {
-        Ok(name) => name,
-        Err(err) => {
-            eprintln!("COLLECTION_NAME_SENSITIVE_ERROR: {}", err);
-            return HttpResponse::InternalServerError()
-            .json(json!({
-                "Error": "Internal Server Error",
-               
-            }));
-        }
-    };
-    match fetch_one_document::<FullOB>(&db, &coll_full_ob).await {
         Ok(documents) => HttpResponse::Ok().json(json!({
             "success": true,
             "data": documents,  // Return the documents as JSON

@@ -171,9 +171,23 @@ pub async fn mbp_event_handler(req: HttpRequest, stream: web::Payload, ws_connec
     actix_web::rt::spawn(ws.handle_ws(session, aggregated_stream));
     Ok(res)
 }
+pub async fn interest_event_handler(req: HttpRequest, stream: web::Payload, ws_connections: web::Data<WsConnections>,
+    connection_type_map: web::Data<ConnectionTypeMap>,) -> Result<HttpResponse, Error> {
+    let (res, session, stream) = handle(&req, stream)?;
+    let aggregated_stream = stream.aggregate_continuations().max_continuation_size(2_usize.pow(20));
 
-// Handler for NBBO WebSocket
-pub async fn nbbo_handler(req: HttpRequest, stream: web::Payload,  ws_connections: web::Data<WsConnections>,
+    let ws = WSConnection {
+        connection_type: ConnectionType::InterestEvent,
+        ws_connections: ws_connections.get_ref().clone(),
+        connection_type_map: connection_type_map.get_ref().clone(),
+    };
+
+    actix_web::rt::spawn(ws.handle_ws(session, aggregated_stream));
+    Ok(res)
+}
+
+// Handler for BBO WebSocket
+pub async fn bbo_handler(req: HttpRequest, stream: web::Payload,  ws_connections: web::Data<WsConnections>,
     connection_type_map: web::Data<ConnectionTypeMap>) -> Result<HttpResponse, Error> {
     let (res, session, stream) = handle(&req, stream)?;
     let aggregated_stream = stream.aggregate_continuations().max_continuation_size(2_usize.pow(20));

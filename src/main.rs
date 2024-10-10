@@ -9,10 +9,10 @@ use std::sync::atomic::AtomicBool;
 use tokio::sync::mpsc;
 use rmp_serde::Serializer;
 use serde::Serialize;
-use crate::structs::*;
+use shared_structs::*;
 use tokio::sync::Mutex;
 use std::sync::Arc;
-mod structs;
+//mod structs_no;
 mod function;
 mod websocket;
 mod handler;
@@ -49,10 +49,12 @@ let db = client.database(&db_name);
 
 let (tx_last, mut rx_last) = tokio::sync::mpsc::unbounded_channel::<Last>();
 let (tx_mbpevent, mut rx_mbpevent) = tokio::sync::mpsc::unbounded_channel::<MBPEvents>();
-let (tx_nbbo, mut rx_nbbo) = tokio::sync::mpsc::unbounded_channel::<NBBO>();
+let (tx_interestevent, mut rx_interestevent) = tokio::sync::mpsc::unbounded_channel::<InterestEvents>();
+let (tx_bbo, mut rx_bbo) = tokio::sync::mpsc::unbounded_channel::<BBO>();
 let (tx_tns, mut rx_tns) = tokio::sync::mpsc::unbounded_channel::<TimeSale>();
 let (tx_volume, mut rx_volume) = tokio::sync::mpsc::unbounded_channel::<Volume>();
 let (tx_fullob, mut rx_fullob) = tokio::sync::mpsc::unbounded_channel::<FullOB>();
+let (tx_fullinterest, mut rx_fullinterest) = tokio::sync::mpsc::unbounded_channel::<FullInterest>();
 
 let (tx_last_b, _rx) = tokio::sync::broadcast::channel(1000);
 let (tx_volume_b, _rx) = tokio::sync::broadcast::channel(1000);
@@ -65,12 +67,16 @@ let ws_connections_t2 = ws_connections.clone();
 let ws_connections_t3 = ws_connections.clone();
 let ws_connections_t4 = ws_connections.clone();
 let ws_connections_t5 = ws_connections.clone();
+let ws_connections_t6 = ws_connections.clone();
+let ws_connections_t7 = ws_connections.clone();
 let  connection_type_map : ConnectionTypeMap = Arc::new(DashMap::new());
 let  connection_type_map_t = connection_type_map.clone();
 let  connection_type_map_t2 = connection_type_map.clone();
 let  connection_type_map_t3 = connection_type_map.clone();
 let  connection_type_map_t4 = connection_type_map.clone();
 let  connection_type_map_t5 = connection_type_map.clone();
+let  connection_type_map_t6 = connection_type_map.clone();
+let  connection_type_map_t7 = connection_type_map.clone();
 
 
 let db1 = db.clone();
@@ -79,6 +85,8 @@ let db3 = db.clone();
 let db4 = db.clone();
 let db5 = db.clone();
 let db6 = db.clone();
+let db7 = db.clone();
+let db8 = db.clone();
 
     let market_segment_name = format!("{}/{}", market_name, segment_market);
 
@@ -168,8 +176,8 @@ let db6 = db.clone();
             }  
         }
     });
-    tokio::spawn(async move{ //nbbo
-        let coll_h_nbbo = match env::var("COLL_H_NBBO") {
+    tokio::spawn(async move{ // Interestevent
+        let coll_h_interestevent = match env::var("COLL_H_INTEREST_EVENT") {
             Ok(name) => name,
             Err(err) => {
                 eprintln!("COLLECTION_NAME_SENSITIVE_ERROR: {}", err);
@@ -177,8 +185,50 @@ let db6 = db.clone();
             }
         };
            
-        while let Some(msg) = rx_nbbo.recv().await {
-            if let Err(err) = insert_document_collection(&db3, &coll_h_nbbo, &msg).await {
+        while let Some(msg) = rx_interestevent.recv().await {
+            if let Err(err) = insert_document_collection(&db7, &coll_h_interestevent, &msg).await {
+                eprintln!("DATABASE_INSERTION_FAILURE: {}", err);
+                continue;  // Continue to the next iteration even if insertion fails
+            }
+    
+            // Serialize the message to JSON
+            let json_data = match serde_json::to_string(&msg) {
+                Ok(data) => data,
+                Err(err) => {
+                    eprintln!("JSON_SERIALIZATION_FAILURE: {}", err);
+                    continue;  // Continue to the next iteration if serialization fails
+                }
+            };
+    
+            if let Some(session_ids) = connection_type_map_t6.get(&ConnectionType::InterestEvent) {
+                for session_id in session_ids.value().iter() {
+                    let session_id = session_id.clone();
+                    // Retrieve the session from ws_connections using the session_id
+                    if let Some(mut session) = ws_connections_t6.get_mut(&session_id) {
+                        let session = session.value_mut();
+                        
+                        // Send the message to the session
+                        if let Err(e) = session.text(json_data.clone()).await {
+                            eprintln!("Failed to send message to session {}: {:?}", session_id, e);
+                        }
+                    } else {
+                        eprintln!("Session not found for ID: {}", session_id);
+                    }
+                }
+            }  
+        }
+    });
+    tokio::spawn(async move{ //bbo
+        let coll_h_bbo = match env::var("COLL_H_BBO") {
+            Ok(name) => name,
+            Err(err) => {
+                eprintln!("COLLECTION_NAME_SENSITIVE_ERROR: {}", err);
+                return;  // Exit the task on error
+            }
+        };
+           
+        while let Some(msg) = rx_bbo.recv().await {
+            if let Err(err) = insert_document_collection(&db3, &coll_h_bbo, &msg).await {
                 eprintln!("DATABASE_INSERTION_FAILURE: {}", err);
                 continue;  // Continue to the next iteration even if insertion fails
             }
@@ -298,7 +348,7 @@ let db6 = db.clone();
         }
     });
     tokio::spawn(async move{ //fullob
-        let coll_fullob = match env::var("COLL_FULLOB") {
+        let coll_fullob = match env::var("COLL_FULL_OB") {
             Ok(name) => name,
             Err(err) => {
                 eprintln!("COLLECTION_NAME_SENSITIVE_ERROR: {}", err);
@@ -308,6 +358,22 @@ let db6 = db.clone();
            
         while let Some(msg) = rx_fullob.recv().await {
             if let Err(err) = overwrite_document(&db6, &coll_fullob, &msg).await {
+                eprintln!("DATABASE_INSERTION_FAILURE: {}", err);
+                continue;  // Continue to the next iteration even if insertion fails
+            }    
+        }
+    });
+    tokio::spawn(async move{ //fullinterest
+        let coll_fullinterest = match env::var("COLL_FULL_INTEREST") {
+            Ok(name) => name,
+            Err(err) => {
+                eprintln!("COLLECTION_NAME_SENSITIVE_ERROR: {}", err);
+                return;  // Exit the task on error
+            }
+        };
+           
+        while let Some(msg) = rx_fullinterest.recv().await {
+            if let Err(err) = overwrite_document(&db8, &coll_fullinterest, &msg).await {
                 eprintln!("DATABASE_INSERTION_FAILURE: {}", err);
                 continue;  // Continue to the next iteration even if insertion fails
             }    
@@ -350,8 +416,13 @@ let db6 = db.clone();
                         eprintln!("Error sending message through tx1: {:?}", e);
                     }
                 }
-                Structs::NBBO(nbbo_d) => {
-                    if let Err(e) = tx_nbbo.send(nbbo_d.clone()) {
+                Structs::InterestEvents(intereste_d) => {
+                    if let Err(e) = tx_interestevent.send(intereste_d.clone()) {
+                        eprintln!("Error sending message through tx1: {:?}", e);
+                    }
+                }
+                Structs::BBO(bbo_d) => {
+                    if let Err(e) = tx_bbo.send(bbo_d.clone()) {
                         eprintln!("Error sending message through tx1: {:?}", e);
                     }
                 }
@@ -369,6 +440,15 @@ let db6 = db.clone();
                     if let Err(e) = tx_fullob.send(fullob_d.clone()) {
                         eprintln!("Error sending message through tx1: {:?}", e);
                     }
+                }
+                Structs::FullInterest(fullinterest_d) => {
+                    if let Err(e) = tx_fullinterest.send(fullinterest_d.clone()) {
+                        eprintln!("Error sending message through tx1: {:?}", e);
+                    }
+                }
+                _ => {
+                    // Handle unknown message types
+                    eprintln!("Unknown message type: {:?}", msg);
                 }
               
             }
@@ -404,18 +484,21 @@ let db6 = db.clone();
             .app_data(web::Data::new(connection_type_map.clone()))
             
             .route(&format!("/history_last/{}", market_name), web::post().to(history_last))
-            .route(&format!("/history_nbbo/{}", market_name), web::post().to(history_nbbo))
+            .route(&format!("/history_bbo/{}", market_name), web::post().to(history_bbo))
             .route(&format!("/history_tns/{}", market_name), web::post().to(history_tns))
             .route(&format!("/history_mbpevent/{}", market_name), web::post().to(history_mbpevent))
             .route(&format!("/history_volume/{}", market_name), web::post().to(history_volume))
             .route(&format!("/full_ob/{}", market_name), web::get().to(full_ob))
+            .route(&format!("/full_interest/{}", market_name), web::get().to(full_interest))
+            .route(&format!("/history_interestevent/{}", market_name), web::post().to(history_interestevent))
 
              // WebSocket routes
             .route(&format!("/ws/last_rt/{}",market_name), web::get().to(last_handler))
             .route(&format!("/ws/mbp_event_rt/{}",market_name), web::get().to(mbp_event_handler))
-            .route(&format!("/ws/best_bid_offer_rt/{}",market_name), web::get().to(nbbo_handler))
+            .route(&format!("/ws/best_bid_offer_rt/{}",market_name), web::get().to(bbo_handler))
             .route(&format!("/ws/volume_rt/{}",market_name), web::get().to(volume_handler))
             .route(&format!("/ws/time_sale_rt/{}",market_name), web::get().to(tns_handler))
+            .route(&format!("/ws/interest_event_rt/{}",market_name), web::get().to(interest_event_handler))
            
     })
     .bind(server_url)?

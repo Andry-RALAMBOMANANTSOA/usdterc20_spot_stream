@@ -1,5 +1,5 @@
 [package]
-name = "usdterc20_spot_stream"
+name = "usdterc20_futures_stream"
 version = "0.1.0"
 edition = "2021"
 
@@ -23,3 +23,4 @@ shared_memory = "0.12.4"
 dashmap = "6.1.0"
 futures = "0.3.30"
 uuid = "1.10.0"
+shared_structs = { path = "../shared_structs" }
